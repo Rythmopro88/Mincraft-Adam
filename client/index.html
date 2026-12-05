@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxelCraft Ultra — Sandbox voxel 3D multijoueur</title>
+  <meta name="description" content="Sandbox voxel 3D : rendu PBR, ombres dynamiques, eau réfractive, cycle jour/nuit, multijoueur par code de salle." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23764f2d'/%3E%3Crect width='16' height='5' fill='%235fa83a'/%3E%3Crect x='3' y='7' width='2' height='2' fill='%23503418'/%3E%3Crect x='10' y='10' width='2' height='2' fill='%23503418'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- ====================== HUD ====================== -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="debug" class="glass"></div>
+    <div id="top-right">
+      <div id="room-badge" class="glass hidden" title="Cliquer pour copier le code">
+        <span class="dot"></span>
+        <span class="lbl">Salle</span>
+        <strong id="room-code">---</strong>
+        <button id="btn-copy-code" class="icon-btn" title="Copier le code">⧉</button>
+        <button id="btn-copy-link" class="icon-btn" title="Copier le lien d'invitation">🔗</button>
+        <span id="room-players" class="muted">1 👤</span>
+        <span id="room-ping" class="muted"></span>
+      </div>
+      <div id="players-list" class="glass hidden"></div>
+    </div>
+    <div id="mode-pill" class="glass hidden"></div>
+    <div id="toasts"></div>
+    <div id="conn-banner" class="hidden"></div>
+    <div id="hotbar-wrap">
+      <div id="item-name"></div>
+      <div id="hotbar"></div>
+    </div>
+    <div id="chat">
+      <div id="chat-log"></div>
+      <input id="chat-input" class="hidden" maxlength="200" autocomplete="off" placeholder="Message… (Entrée pour envoyer, Échap pour annuler, /aide pour les commandes)" />
+    </div>
+    <div id="click-to-play" class="hidden"><div class="glass">Cliquez pour reprendre</div></div>
+  </div>
+
+  <!-- ====================== INVENTAIRE ====================== -->
+  <div id="inventory" class="overlay hidden">
+    <div class="inv-panel glass">
+      <div class="inv-left">
+        <h3 id="craft-title">Artisanat</h3>
+        <div class="craft-area">
+          <div id="craft-grid" class="grid2"></div>
+          <div class="craft-arrow">➜</div>
+          <div id="craft-result" class="slot result"></div>
+        </div>
+        <h3>Inventaire</h3>
+        <div id="inv-main" class="slots9"></div>
+        <div id="inv-hotbar" class="slots9 hotbar-row"></div>
+      </div>
+      <div class="inv-right">
+        <div class="tabs small">
+          <button data-tab="recipes" class="tab active">📖 Recettes</button>
+          <button data-tab="creative" class="tab" id="tab-creative">🧱 Créatif</button>
+        </div>
+        <div id="recipe-book" class="tab-body"></div>
+        <div id="creative-palette" class="tab-body hidden"></div>
+      </div>
+    </div>
+    <div class="inv-hint">E / Échap : fermer · Clic : prendre/poser · Clic droit : une unité / diviser · Maj+clic : transfert rapide</div>
+  </div>
+
+  <!-- ====================== PAUSE ====================== -->
+  <div id="pause" class="overlay hidden">
+    <div class="menu-card glass narrow">
+      <h2>Pause</h2>
+      <div id="pause-room" class="room-box hidden">
+        <div class="muted">Code de la salle</div>
+        <div class="big-code" id="pause-code">---</div>
+        <div class="row">
+          <button class="btn" id="pause-copy-code">⧉ Copier le code</button>
+          <button class="btn" id="pause-copy-link">🔗 Copier le lien</button>
+        </div>
+      </div>
+      <button class="btn primary" id="btn-resume">Reprendre</button>
+      <button class="btn" id="btn-pause-settings">Paramètres</button>
+      <button class="btn danger" id="btn-quit">Quitter vers le menu</button>
+      <div id="pause-settings-slot"></div>
+    </div>
+  </div>
+
+  <!-- ====================== MENU PRINCIPAL ====================== -->
+  <div id="menu" class="overlay">
+    <div class="menu-wrap">
+      <div class="title-block">
+        <h1 class="logo">VOXEL<span>CRAFT</span></h1>
+        <div class="subtitle">ULTRA · PBR · Ombres dynamiques · Eau réfractive · Multijoueur</div>
+      </div>
+      <div class="menu-card glass">
+        <div class="tabs">
+          <button data-tab="solo" class="tab active">🌍 Solo</button>
+          <button data-tab="multi" class="tab">👥 Multijoueur</button>
+          <button data-tab="settings" class="tab">⚙ Paramètres</button>
+          <button data-tab="controls" class="tab">⌨ Commandes</button>
+        </div>
+
+        <div class="field">
+          <label for="name-input">Pseudo</label>
+          <input id="name-input" maxlength="16" placeholder="Votre pseudo" autocomplete="nickname" />
+        </div>
+
+        <section id="tab-solo" class="tab-body">
+          <div class="row">
+            <div class="field grow"><label for="seed-input">Graine (optionnelle)</label><input id="seed-input" placeholder="Aléatoire — ex. 1337 ou « montagnes »" /></div>
+            <div class="field"><label for="mode-select">Mode</label>
+              <select id="mode-select"><option value="survival">Survie</option><option value="creative">Créatif</option></select>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn primary grow" id="btn-new-world">Nouveau monde</button>
+            <button class="btn grow hidden" id="btn-continue">Continuer</button>
+          </div>
+        </section>
+
+        <section id="tab-multi" class="tab-body hidden">
+          <div class="mp-grid">
+            <div class="mp-card">
+              <h3>Créer une partie</h3>
+              <p class="muted">Génère un code court à partager. La graine du monde est synchronisée automatiquement.</p>
+              <div class="row">
+                <div class="field grow"><label for="mp-seed">Graine (optionnelle)</label><input id="mp-seed" placeholder="Aléatoire" /></div>
+                <div class="field"><label for="mp-mode">Mode</label><select id="mp-mode"><option value="survival">Survie</option><option value="creative">Créatif</option></select></div>
+              </div>
+              <button class="btn primary" id="btn-create">Créer une partie</button>
+              <div id="created-box" class="room-box hidden">
+                <div class="muted">Code de votre salle</div>
+                <div class="big-code" id="created-code">---</div>
+                <div class="row">
+                  <button class="btn grow" id="btn-created-copy">⧉ Copier le code</button>
+                  <button class="btn grow" id="btn-created-link">🔗 Lien d'invitation</button>
+                </div>
+                <button class="btn primary" id="btn-created-enter">Entrer dans le monde ➜</button>
+              </div>
+            </div>
+            <div class="mp-card">
+              <h3>Rejoindre avec un code</h3>
+              <p class="muted">Saisissez le code reçu (format <b>A7K-9M2</b>). Le tiret est ajouté automatiquement.</p>
+              <input id="join-input" class="code-input" maxlength="7" placeholder="A7K-9M2" autocomplete="off" spellcheck="false" />
+              <div id="join-check" class="hint"></div>
+              <button class="btn primary" id="btn-join" disabled>Rejoindre</button>
+            </div>
+          </div>
+          <div id="mp-status" class="status hidden"></div>
+        </section>
+
+        <section id="tab-settings" class="tab-body hidden">
+          <div id="settings-panel" class="settings-grid">
+            <label>Distance d'affichage <span id="v-rd"></span><input type="range" id="s-rd" min="3" max="16" step="1" /></label>
+            <label>Ombres
+              <select id="s-shadows"><option value="0">Désactivées</option><option value="1024">Basses (1024)</option><option value="2048">Hautes (2048)</option><option value="4096">Ultra (4096)</option></select>
+            </label>
+            <label>Champ de vision <span id="v-fov"></span><input type="range" id="s-fov" min="55" max="105" step="1" /></label>
+            <label>Sensibilité souris <span id="v-sens"></span><input type="range" id="s-sens" min="0.2" max="3" step="0.05" /></label>
+            <label>Volume <span id="v-vol"></span><input type="range" id="s-vol" min="0" max="1" step="0.05" /></label>
+            <label>Échelle de rendu <span id="v-scale"></span><input type="range" id="s-scale" min="0.5" max="1.5" step="0.05" /></label>
+            <label class="check"><input type="checkbox" id="s-bloom" /> Bloom</label>
+            <label class="check"><input type="checkbox" id="s-fxaa" /> Anti-aliasing (FXAA)</label>
+            <label class="check"><input type="checkbox" id="s-clouds" /> Nuages</label>
+            <label class="check"><input type="checkbox" id="s-bob" /> Balancement de la vue</label>
+          </div>
+        </section>
+
+        <section id="tab-controls" class="tab-body hidden">
+          <div class="controls-grid">
+            <div><kbd>Z Q S D</kbd> / <kbd>W A S D</kbd> Se déplacer</div>
+            <div><kbd>Espace</kbd> Sauter / nager</div>
+            <div><kbd>Espace ×2</kbd> Activer / couper le vol</div>
+            <div><kbd>Ctrl</kbd> ou <kbd>Z/W ×2</kbd> Sprint</div>
+            <div><kbd>Maj</kbd> Sneak (pas de chute) / descendre</div>
+            <div><kbd>Clic gauche</kbd> Miner (maintenir)</div>
+            <div><kbd>Clic droit</kbd> Poser / utiliser l'établi</div>
+            <div><kbd>Clic molette</kbd> Copier le bloc visé (créatif)</div>
+            <div><kbd>1–9</kbd> / <kbd>Molette</kbd> Barre rapide</div>
+            <div><kbd>E</kbd> Inventaire & artisanat</div>
+            <div><kbd>T</kbd> / <kbd>Entrée</kbd> Chat · <kbd>/</kbd> commande</div>
+            <div><kbd>F3</kbd> Infos de debug · <kbd>F1</kbd> Masquer le HUD</div>
+            <div><kbd>G</kbd> Basculer Survie / Créatif (solo / hôte)</div>
+            <div><kbd>Échap</kbd> Pause</div>
+          </div>
+        </section>
+      </div>
+      <div class="menu-foot muted">Three.js · Web Workers · Greedy meshing · WebSocket · Rendu HDR ACES</div>
+    </div>
+  </div>
+
+  <!-- ====================== CHARGEMENT ====================== -->
+  <div id="loading" class="overlay hidden">
+    <div class="loading-box glass">
+      <div class="loading-title" id="loading-title">Génération du monde…</div>
+      <div class="bar"><div id="loading-bar"></div></div>
+      <div class="muted" id="loading-detail"></div>
+    </div>
+  </div>
+
+  <div id="cursor-stack" class="slot floating hidden"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="webgl-error" class="overlay hidden"><div class="menu-card glass narrow"><h2>WebGL 2 indisponible</h2><p>Votre navigateur ou votre carte graphique ne prend pas en charge WebGL 2. Essayez une version récente de Chrome, Edge ou Firefox, et activez l'accélération matérielle.</p></div></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

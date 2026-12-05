@@ -1,0 +1,26 @@
+{
+  "name": "voxelcraft-ultra",
+  "version": "1.0.0",
+  "description": "Sandbox voxel 3D (Three.js) — rendu Ultra (PBR, ombres, eau, bloom, ACES) + multijoueur temps réel par code de salle (WebSocket).",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "dev:client": "vite",
+    "dev:server": "node --watch server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "serve": "npm run build && npm start",
+    "test": "node tools/test-worldgen.mjs && node tools/test-server.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "three": "^0.187.0",
+    "vite": "^8.0.0"
+  }
+}
